@@ -1,0 +1,36 @@
+# Sigma Mart Big Data Platform - versi awal (Fase A): PostgreSQL + MinIO
+name: sigma-mart
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DWH_USER}
+      POSTGRES_PASSWORD: ${DWH_PASSWORD}
+      POSTGRES_DB: ${DWH_DB:-sigma_dwh}
+      TZ: ${TZ:-Asia/Makassar}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DWH_USER} -d ${DWH_DB:-sigma_dwh}"]
+      interval: 10s
+      retries: 10
+    mem_limit: 768m
+    restart: unless-stopped
+
+  minio:
+    image: bitnamilegacy/minio:2024.12.18
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - miniodata:/bitnami/minio/data
+    ports: ["9000:9000", "9001:9001"]
+    mem_limit: 384m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  miniodata:

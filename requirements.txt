@@ -1,0 +1,13 @@
+# Untuk menjalankan pipeline/tes di luar Docker (Python 3.11)
+pandas>=2.1
+numpy>=1.26
+openpyxl==3.1.5
+pyarrow
+scikit-learn==1.5.2
+SQLAlchemy==2.0.36
+psycopg2-binary==2.9.10
+minio==7.2.15
+requests
+pytest
+streamlit==1.39.0
+plotly==5.24.1
