@@ -13,3 +13,9 @@ USER airflow
 COPY requirements-airflow.txt /tmp/requirements-airflow.txt
 RUN pip install --no-cache-dir "apache-airflow==2.10.5" -r /tmp/requirements-airflow.txt
 ENV PATH="/usr/lib/postgresql/16/bin:${PATH}"
+ENV STREAMLIT_THEME_BASE=light \
+    STREAMLIT_THEME_PRIMARY_COLOR=#F26B5B \
+    STREAMLIT_THEME_BACKGROUND_COLOR=#FFFFFF \
+    STREAMLIT_THEME_SECONDARY_BACKGROUND_COLOR=#F6F5FC \
+    STREAMLIT_THEME_TEXT_COLOR=#16124F \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
