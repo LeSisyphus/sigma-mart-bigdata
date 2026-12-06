@@ -9,7 +9,7 @@ from airflow.decorators import dag, task
 from airflow.exceptions import AirflowFailException
 from airflow.models.param import Param
 
-from sigmamart import audit, ingest, pipeline
+from sigmamart import audit, gender, ingest, pipeline
 
 MART_PENJUALAN = Dataset("postgres://sigma_dwh/mart/mv_penjualan_harian")
 
@@ -74,7 +74,11 @@ def sigma_mart_etl_daily():
             pipeline.validate_dwh(run_id)
         except pipeline.QualityGateError as exc:
             raise AirflowFailException(str(exc))
-
+    @task
+    def estimasi_gender(run_id=None) -> dict:
+        # analisis tambahan; berjalan setelah validasi, tidak menghambat DAG ML
+        return gender.run(run_id)
+    
     init = init_schema()
     files = ingest_credibook()
     ext = ingest_external_files()
@@ -84,7 +88,7 @@ def sigma_mart_etl_daily():
     stats = transform_stage(files)
     wx >> stats
     gate = quality_gate(stats)
-    validate_dwh(refresh_marts(load_dwh(gate, stats)))
+    validate_dwh(refresh_marts(load_dwh(gate, stats))) >> estimasi_gender()
 
 
 sigma_mart_etl_daily()

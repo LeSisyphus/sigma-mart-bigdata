@@ -150,8 +150,9 @@ st.markdown('<div class="topbar"><span>UAS BIG DATA</span><span>KECERDASAN BISNI
 st.markdown('<div class="title">Penjualan &amp; Forecast.</div>'
             '<div class="sub">Dashboard BI dari data mart, hasil model ML, dan audit pipeline</div>',
             unsafe_allow_html=True)
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Ringkasan", "Kategori & Produk", "Pola Waktu & Libur",
-                                        "Forecast (ML)", "Kualitas Data & Pipeline"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Ringkasan", "Kategori & Produk", "Pola Waktu & Libur",
+                                              "Forecast (ML)", "Kualitas Data & Pipeline",
+                                              "Estimasi Gender Pembeli"])
 
 # =============================== TAB 1 =====================================
 with tab1:
@@ -356,3 +357,79 @@ with tab5:
             margin=dict(l=10, r=10, t=110, b=40)), use_container_width=True)
     sec("Log task ETL")
     st.dataframe(log, hide_index=True, use_container_width=True)
+
+# =============================== TAB 6 =====================================
+with tab6:
+    sec("06 · Estimasi gender pembeli")
+    st.markdown('<div class="sub">CrediBook tidak mencatat gender pembeli. Porsi gender di sini adalah ESTIMASI '
+                'dari dataset acuan luar yang dikalikan ke omzet kategori sepadan. Skenario Istanbul memakai '
+                'Customer Shopping Dataset (mal di Istanbul), skenario Myanmar memakai Supermarket Sales '
+                '(supermarket di Myanmar). Rokok di kedua skenario memakai GATS Indonesia 2021. Bukan catatan kasir.</div>',
+                unsafe_allow_html=True)
+    try:
+        eg = q("SELECT * FROM mart.mv_estimasi_gender_bulanan WHERE bulan_awal BETWEEN :a AND :b",
+               a=d1.replace(day=1).date(), b=d2.date())
+    except Exception as exc:
+        eg = pd.DataFrame()
+        pil("PERINGATAN", f"Mart estimasi gender belum tersedia: {exc}")
+    if len(eg):
+        eg = eg[eg["nama_kategori"].isin(kategori) & (eg["skenario"] != "tanpa peta")].copy()
+        for col in ["omzet", "est_omzet_perempuan", "est_omzet_laki", "porsi_perempuan"]:
+            eg[col] = pd.to_numeric(eg[col])
+    if eg.empty or eg["porsi_perempuan"].isna().all():
+        pil("INFO", "Belum ada estimasi. Pastikan file customer_shopping, supermarket_sales, dan gats ada di "
+            "data/source/external, lalu jalankan pipeline (task estimasi_gender).")
+    else:
+        # ringkasan tiap skenario -> rentang estimasi
+        est_all = eg[eg["sumber_acuan"] != "tidak_ada"]
+        ring = est_all.groupby("skenario")[["est_omzet_perempuan", "est_omzet_laki", "omzet"]].sum()
+        ring["pct_perempuan"] = ring["est_omzet_perempuan"] / (ring["est_omzet_perempuan"] + ring["est_omzet_laki"]) * 100
+        total_per_skenario = eg.groupby("skenario")["omzet"].sum()
+        ring["cakupan"] = ring["omzet"] / total_per_skenario * 100
+        lo, hi = ring["pct_perempuan"].min(), ring["pct_perempuan"].max()
+        c = st.columns(3)
+        kartu(c[0], "navy", "Est. omzet dari pembeli perempuan", f"{lo:.1f}% – {hi:.1f}%",
+              "Rentang antar skenario acuan (Istanbul vs Myanmar).")
+        kartu(c[1], "sky", "Est. omzet dari pembeli laki-laki", f"{100 - hi:.1f}% – {100 - lo:.1f}%")
+        kartu(c[2], "lilac", "Omzet yang bisa diestimasi", f"{ring['cakupan'].mean():.1f}%",
+              "Obat, Perlengkapan Bayi, dan Lainnya tidak punya padanan di dataset acuan.")
+        st.write("")
+
+        sk = st.radio("Skenario acuan untuk grafik", sorted(ring.index), horizontal=True)
+        est = est_all[est_all["skenario"] == sk]
+        k = (est.groupby("nama_kategori")[["est_omzet_perempuan", "est_omzet_laki"]].sum()
+                .reset_index().melt(id_vars="nama_kategori", var_name="gender", value_name="omzet"))
+        k["gender"] = k["gender"].map({"est_omzet_perempuan": "Perempuan", "est_omzet_laki": "Laki-laki"})
+        urut = est.groupby("nama_kategori")["omzet"].sum().sort_values().index.tolist()
+        warna_gender = {"Perempuan": CORAL, "Laki-laki": NAVY}
+
+        col1, col2 = st.columns(2)
+        fig1 = px.bar(k, x="omzet", y="nama_kategori", color="gender", orientation="h",
+                      category_orders={"nama_kategori": urut[::-1]},
+                      color_discrete_map=warna_gender,
+                      title=f"Estimasi omzet per gender per kategori (skenario {sk})")
+        fig1.update_layout(yaxis_title=None, xaxis_title="Rupiah")
+        col1.plotly_chart(legenda_bawah(tata(fig1, 420)), use_container_width=True)
+
+        b = (est.groupby("bulan_awal")[["est_omzet_perempuan", "est_omzet_laki"]].sum().reset_index()
+                .melt(id_vars="bulan_awal", var_name="gender", value_name="omzet"))
+        b["gender"] = b["gender"].map({"est_omzet_perempuan": "Perempuan", "est_omzet_laki": "Laki-laki"})
+        fig2 = px.line(b, x="bulan_awal", y="omzet", color="gender", markers=True,
+                       color_discrete_map=warna_gender,
+                       title=f"Estimasi omzet per gender per bulan (skenario {sk})")
+        fig2.update_layout(xaxis_title=None, yaxis_title="Rupiah")
+        col2.plotly_chart(legenda_bawah(tata(fig2, 420)), use_container_width=True)
+
+        acuan = (est_all.drop_duplicates(["nama_kategori", "skenario"])
+                        .pivot(index="nama_kategori", columns="skenario", values="porsi_perempuan") * 100).round(1)
+        acuan.columns = [f"Porsi perempuan, {c} (%)" for c in acuan.columns]
+        sec("Porsi perempuan per kategori menurut tiap acuan")
+        st.dataframe(acuan.reset_index().rename(columns={"nama_kategori": "Kategori Sigma Mart"}),
+                     hide_index=True, use_container_width=True)
+
+        top = est.groupby("nama_kategori")["est_omzet_laki"].sum().idxmax()
+        pil("INSIGHT", f"di kedua skenario, sekitar {100 - hi:.0f}–{100 - lo:.0f}% omzet yang bisa diestimasi "
+            f"diperkirakan berasal dari pembeli laki-laki, terutama dari kategori {top}. Hasilnya hampir sama "
+            "walau acuan diganti, karena porsi omzet terbesar ditentukan oleh rokok (acuan GATS). "
+            "Promo bundling rokok + minuman di dekat kasir menyasar segmen terbesar ini, sementara "
+            "kategori sembako dan perawatan cocok untuk promo belanja rumah tangga.")

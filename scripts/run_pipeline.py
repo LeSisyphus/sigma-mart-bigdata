@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from sigmamart import ingest, ml, pipeline  # noqa: E402
+from sigmamart import gender, ingest, ml, pipeline 
 
 
 def main():
@@ -36,6 +36,7 @@ def main():
         pipeline.load_dwh(batch)
         pipeline.refresh_marts(batch)
         print(pipeline.validate_dwh(batch).to_string(index=False))
+    print("Estimasi gender:", gender.run(batch))
     if a.ml:
         print(ml.train_and_forecast(batch))
     print("Batch selesai:", batch)

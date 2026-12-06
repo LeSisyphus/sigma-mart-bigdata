@@ -29,7 +29,7 @@ def new_batch_id(prefix: str = "manual") -> str:
 def init_db() -> None:
     import os
     db = get_db()
-    for f in ["01_schema.sql", "02_seed_dimensions.sql", "04_marts.sql", "05_roles.sql"]:
+    for f in ["01_schema.sql", "02_seed_dimensions.sql", "04_marts.sql", "05_roles.sql", "06_gender.sql"]:
         db.execute_script(config.SQL_DIR / f)
         log.info("Menjalankan %s", f)
     # akun login dashboard (hanya baca mart/ml); password dari .env, tidak ditulis di repository

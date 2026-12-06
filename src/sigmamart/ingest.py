@@ -62,7 +62,9 @@ def ingest_credibook(batch_id: str) -> list[str]:
 def ingest_static_external(batch_id: str) -> list[str]:
     """Upload file eksternal berbasis file (kalender libur, arsip cuaca awal) ke raw zone."""
     lake, known, new_keys = get_lake(), _known_hashes(), []
-    mapping = {"hari_libur": "hari_libur", "open_meteo": "open_meteo"}
+    mapping = {"hari_libur": "hari_libur", "open_meteo": "open_meteo",
+               "customer_shopping": "customer_shopping", "supermarket_sales": "supermarket_sales",
+               "gats": "gats"}
     with task_log(batch_id, "ingest_external_files") as stat:
         files = sorted(config.SOURCE_EXTERNAL.glob("*.csv"))
         stat["rows_in"] = len(files)
@@ -135,7 +137,7 @@ def ingest_weather_api(batch_id: str, start: date, end: date) -> list[str]:
                 run = [d]
         ranges.append((run[0], run[-1]))
         fetched = 0
-        for a, b in ranges:
+        for a, b in ranges:  
             try:
                 payload = _fetch_open_meteo(a, b)
             except ConnectionError as exc:

@@ -1,0 +1,23 @@
+nama_kategori,skenario,sumber_acuan,kategori_acuan
+Beras,Istanbul,customer_shopping,Food & Beverage
+Bumbu,Istanbul,customer_shopping,Food & Beverage
+Minyak & Gula,Istanbul,customer_shopping,Food & Beverage
+Telur,Istanbul,customer_shopping,Food & Beverage
+Mi Instan,Istanbul,customer_shopping,Food & Beverage
+Minuman & Susu,Istanbul,customer_shopping,Food & Beverage
+Kebersihan & Perawatan,Istanbul,customer_shopping,Cosmetics
+Rokok,Istanbul,gats,Perokok dewasa
+Obat,Istanbul,tidak_ada,
+Perlengkapan Bayi,Istanbul,tidak_ada,
+Lainnya,Istanbul,tidak_ada,
+Beras,Myanmar,supermarket_sales,Food and beverages
+Bumbu,Myanmar,supermarket_sales,Food and beverages
+Minyak & Gula,Myanmar,supermarket_sales,Food and beverages
+Telur,Myanmar,supermarket_sales,Food and beverages
+Mi Instan,Myanmar,supermarket_sales,Food and beverages
+Minuman & Susu,Myanmar,supermarket_sales,Food and beverages
+Kebersihan & Perawatan,Myanmar,supermarket_sales,Health and beauty
+Rokok,Myanmar,gats,Perokok dewasa
+Obat,Myanmar,tidak_ada,
+Perlengkapan Bayi,Myanmar,tidak_ada,
+Lainnya,Myanmar,tidak_ada,
