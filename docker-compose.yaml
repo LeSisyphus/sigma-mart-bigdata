@@ -1,5 +1,33 @@
-# Sigma Mart Big Data Platform - versi awal (Fase A): PostgreSQL + MinIO
+# Sigma Mart Big Data Platform
+# Dirancang ringan untuk laptop 8 GB (MacBook Air M1): alokasikan 4-5 GB RAM ke Docker Desktop.
+#   PostgreSQL : data warehouse + metadata Airflow (satu server, dua database)
+#   MinIO      : data lake (S3-compatible) -> bucket sigma-datalake (raw / clean / curated / quarantine)
+#   Airflow    : orkestrasi (LocalExecutor, scheduler + webserver dalam satu container)
+#   Streamlit  : dashboard BI
 name: sigma-mart
+
+x-sigma-env: &sigma-env
+  TZ: ${TZ:-Asia/Makassar}
+  SIGMA_HOME: /opt/sigma
+  PYTHONPATH: /opt/sigma/src
+  LAKE_BACKEND: minio
+  MINIO_ENDPOINT: minio:9000
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  LAKE_BUCKET: ${LAKE_BUCKET:-sigma-datalake}
+  DB_EXECUTOR: sqlalchemy
+  DWH_HOST: postgres
+  DWH_PORT: "5432"
+  DWH_DB: ${DWH_DB:-sigma_dwh}
+  DWH_USER: ${DWH_USER}
+  DWH_PASSWORD: ${DWH_PASSWORD}
+  DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard}
+  DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD}
+  BACKUP_DIR: /opt/sigma/backups
+  QUALITY_REJECT_THRESHOLD: ${QUALITY_REJECT_THRESHOLD:-0.02}
+  OPEN_METEO_URL: ${OPEN_METEO_URL:-https://archive-api.open-meteo.com/v1/archive}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
 
 services:
   postgres:
@@ -12,7 +40,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
-    ports: ["5433:5432"]
+    ports: ["5433:5432"]          # 5433 di laptop agar tidak bentrok dengan PostgreSQL lokal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DWH_USER} -d ${DWH_DB:-sigma_dwh}"]
       interval: 10s
@@ -21,14 +49,66 @@ services:
     restart: unless-stopped
 
   minio:
-    image: bitnamilegacy/minio:2024.12.18
+    image: bitnamilegacy/minio:2024.12.18   # image resmi minio/minio & quay.io sudah tidak bisa di-pull publik
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - miniodata:/bitnami/minio/data
-    ports: ["9000:9000", "9001:9001"]
+    ports: ["9000:9000", "9001:9001"]   # 9001 = MinIO Console (lihat isi data lake di browser)
     mem_limit: 384m
+    restart: unless-stopped
+
+  airflow:
+    build: ./airflow
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_started }   # MinIO Bitnami tanpa healthcheck
+    environment:
+      <<: *sigma-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${DWH_USER}:${DWH_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Makassar
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__WORKERS: "2"
+      AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: Asia/Makassar
+      AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "30"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    command: >
+      bash -c "airflow db migrate &&
+               airflow users create --role Admin --username $${AIRFLOW_ADMIN_USER} --password $${AIRFLOW_ADMIN_PASSWORD}
+                 --firstname Sigma --lastname Admin --email admin@example.com || true;
+               airflow scheduler & exec airflow webserver"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/sigma/src
+      - ./sql:/opt/sigma/sql
+      - ./data:/opt/sigma/data
+      - ./scripts:/opt/sigma/scripts
+      - ./backups:/opt/sigma/backups    # lokasi backup di laptop (di luar volume Docker)
+    ports: ["8080:8080"]
+    mem_limit: 2g
+    restart: unless-stopped
+
+  dashboard:
+    build: ./dashboard
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DWH_HOST: postgres
+      DWH_PORT: "5432"
+      DWH_DB: ${DWH_DB:-sigma_dwh}
+      DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD}
+      TZ: ${TZ:-Asia/Makassar}
+    volumes:
+      - ./dashboard/app.py:/app/app.py
+    ports: ["8501:8501"]
+    mem_limit: 512m
     restart: unless-stopped
 
 volumes:

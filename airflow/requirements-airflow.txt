@@ -1,0 +1,6 @@
+minio==7.2.15
+openpyxl==3.1.5
+pyarrow
+scikit-learn==1.5.2
+requests
+pytest
