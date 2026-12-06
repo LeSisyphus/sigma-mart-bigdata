@@ -105,7 +105,6 @@ class PsqlDB(BaseDB):
         cols = ",".join(df.columns)
         self._run(["-c", f"\\copy {table} ({cols}) FROM STDIN WITH (FORMAT csv, NULL '\\N')"], stdin=buf)
 
-
 _db = None
 
 
