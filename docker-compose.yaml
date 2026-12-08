@@ -61,6 +61,7 @@ services:
 
   airflow:
     build: ./airflow
+    
     depends_on:
       postgres: { condition: service_healthy }
       minio: { condition: service_started }   # MinIO Bitnami tanpa healthcheck
@@ -90,6 +91,7 @@ services:
       - ./data:/opt/sigma/data
       - ./scripts:/opt/sigma/scripts
       - ./backups:/opt/sigma/backups    # lokasi backup di laptop (di luar volume Docker)
+      - ./docs:/opt/sigma/docs
     ports: ["8080:8080"]
     mem_limit: 2g
     restart: unless-stopped
