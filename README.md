@@ -72,7 +72,7 @@ dan quality gate yang gagal tanpa retry (`AirflowFailException`). Semua task ter
 airflow/dags/            3 DAG: ETL harian, ML forecast (dipicu dataset), backup harian
 airflow/Dockerfile       image Airflow + pg_dump 16 + library pipeline
 src/sigmamart/           modul pipeline: config, db, lake, audit, ingest, transform, pipeline, ml, backup, gender
-sql/                     01 skema, 02 seed dimensi, 03 load (UPSERT), 04 data mart, 05 peran database, 06 estimasi gender
+sql/                     01 skema, 02 seed dimensi, 03 load (UPSERT), 04 data mart, 05 peran database, 06 estimasi gender, 07 query validation (V1-V6) dan query analitik Q1-Q3
 dashboard/               aplikasi Streamlit (app.py) dan Dockerfile
 scripts/                 run_pipeline.py (tanpa Airflow), scale_test.py, restore.sh, dev_env.sh
 tests/                   unit test transform dan estimasi gender (pytest)
@@ -81,6 +81,7 @@ data/reference/          master kategori produk, peta kategori untuk estimasi ge
 docker/postgres-init/    membuat database metadata Airflow saat volume Postgres pertama kali dibuat
 docs/screenshots/        bukti eksekusi (Airflow, MinIO, DBeaver, dashboard, uji error, disaster recovery)
 docs/diagrams/           diagram arsitektur dan grafik uji skala
+docs/black-box-testing/  bukti black box testing dashboard (20 skenario BB-01 s.d. BB-20, uji ulang di uji-ulang/)
 docs/scale_test_results.csv  hasil uji skalabilitas
 backups/                 lokasi backup (di luar volume Docker, tidak di-commit)
 ```
@@ -145,6 +146,9 @@ pytest -q tests
 
 # uji skalabilitas (memakai database terpisah sigma_scale, hasil ke docs/scale_test_results.csv)
 docker compose exec airflow python /opt/sigma/scripts/scale_test.py --factors 1 2 5 10
+
+# query validation pasca-load (V1-V6 harus bernilai 0) dan query analitik Q1-Q3
+docker compose exec -T postgres psql -U sigma -d sigma_dwh < sql/07_validasi.sql
 
 # backup manual
 docker compose exec airflow airflow dags trigger sigma_mart_backup_daily
