@@ -133,6 +133,13 @@ if isinstance(rentang, tuple) and len(rentang) == 2:
     d1, d2 = pd.Timestamp(rentang[0]), pd.Timestamp(rentang[1])
 else:
     d1, d2 = pd.Timestamp(dmin), pd.Timestamp(dmax)
+# rentang yang diketik manual bisa melewati batas data: batasi ke data yang tersedia
+if d1 > d2:
+    d1, d2 = d2, d1
+d1_asli, d2_asli = d1, d2
+d1, d2 = max(d1, pd.Timestamp(dmin)), min(d2, pd.Timestamp(dmax))
+if (d1, d2) != (d1_asli, d2_asli):
+    st.sidebar.caption(f"Rentang dibatasi ke data yang tersedia: {d1:%d %b %Y} – {d2:%d %b %Y}.")
 kategori_all = q("SELECT DISTINCT nama_kategori FROM mart.mv_kategori_bulanan ORDER BY 1")["nama_kategori"].tolist()
 kategori = st.sidebar.multiselect("Kategori produk", kategori_all, default=kategori_all)
 jenis = st.sidebar.multiselect("Jenis hari", ["Hari Biasa", "Libur Nasional", "Cuti Bersama"],
@@ -143,13 +150,18 @@ if not etl.empty and pd.notna(etl["t"].iloc[0]):
     st.sidebar.caption(f"Data terakhir dimuat: {pd.to_datetime(etl['t'].iloc[0]):%d %b %Y %H:%M}")
 
 f = harian[(harian["tanggal"] >= d1) & (harian["tanggal"] <= d2) & harian["jenis_libur"].isin(jenis)]
-prev = harian[(harian["tanggal"] >= d1 - (d2 - d1) - timedelta(days=1)) & (harian["tanggal"] < d1)]
+prev = harian[(harian["tanggal"] >= d1 - (d2 - d1) - timedelta(days=1)) & (harian["tanggal"] < d1)
+              & harian["jenis_libur"].isin(jenis)]   # pembanding memakai jenis hari yang sama
 
 st.markdown('<div class="topbar"><span>UAS BIG DATA</span><span>KECERDASAN BISNIS</span>'
             '<span>SIGMA MART</span></div>', unsafe_allow_html=True)
 st.markdown('<div class="title">Penjualan &amp; Forecast.</div>'
             '<div class="sub">Dashboard BI dari data mart, hasil model ML, dan audit pipeline</div>',
             unsafe_allow_html=True)
+if not jenis or not kategori:
+    st.warning("Pilih minimal satu " + ("jenis hari" if not jenis else "kategori produk")
+               + " di sidebar agar dashboard dapat menghitung KPI dan grafik.")
+    st.stop()
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Ringkasan", "Kategori & Produk", "Pola Waktu & Libur",
                                               "Forecast (ML)", "Kualitas Data & Pipeline",
                                               "Estimasi Gender Pembeli"])
@@ -157,6 +169,9 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Ringkasan", "Kategori & Produk", 
 # =============================== TAB 1 =====================================
 with tab1:
     sec("01 · Ringkasan")
+    if set(kategori) != set(kategori_all):
+        st.info("KPI Ringkasan dihitung per nota untuk seluruh kategori, karena satu nota bisa berisi "
+                "beberapa kategori. Filter kategori berlaku di tab Kategori & Produk dan Estimasi Gender.")
     buka = f[f["jumlah_transaksi"] > 0]
     pbuka = prev[prev["jumlah_transaksi"] > 0]
     c = st.columns(5)
